@@ -2,10 +2,10 @@
 
 import React from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Flame, Sparkles } from "lucide-react";
+import { Flame, Sparkles, AlertCircle } from "lucide-react";
 
 export default function Login() {
-  const { loginWithGoogle, loading, isFirebaseSetup } = useAuth();
+  const { loginWithGoogle, loading, isFirebaseSetup, authError } = useAuth();
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-zinc-950 relative overflow-hidden px-4">
@@ -33,8 +33,19 @@ export default function Login() {
           <div className="mb-6 p-4 rounded-xl bg-amber-500/5 border border-amber-500/20 text-[11px] text-amber-300 flex items-start gap-2.5">
             <Sparkles className="w-4 h-4 mt-0.5 shrink-0 animate-pulse" />
             <div>
-              <span className="font-semibold block mb-0.5">Development Mock Session Mode Active</span>
-              Firebase Web credentials are set to placeholders. Google Sign-In is simulated instantly so you can test the application.
+              <span className="font-semibold block mb-0.5">Development Simulation Mode</span>
+              Add your Firebase Web API key to <code className="bg-zinc-800 px-1 py-0.5 rounded">.env.local</code> to open the real Google account chooser.
+            </div>
+          </div>
+        )}
+
+        {/* Error Alert */}
+        {authError && (
+          <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-rose-400" />
+            <div>
+              <span className="font-semibold block mb-0.5">Authentication Error</span>
+              {authError}
             </div>
           </div>
         )}
@@ -63,7 +74,7 @@ export default function Login() {
               fill="#EA4335"
             />
           </svg>
-          {loading ? "Signing in..." : "Continue with Google"}
+          {loading ? "Connecting to Google..." : "Continue with Google"}
         </button>
 
         {/* Footer */}

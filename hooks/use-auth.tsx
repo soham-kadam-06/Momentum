@@ -2,12 +2,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { syncUserProfile } from "@/lib/firestore";
 import { 
   GoogleAuthProvider, 
   signInWithPopup, 
   signOut as firebaseSignOut, 
   onAuthStateChanged,
-  User as FirebaseUser
 } from "firebase/auth";
 import { useRouter } from "next/navigation";
 
@@ -23,6 +23,7 @@ interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   isFirebaseSetup: boolean;
+  authError: string | null;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -32,19 +33,27 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     // If Firebase Auth is setup, use real auth state listener
     if (isFirebaseConfigured && auth) {
-      const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
         if (firebaseUser) {
-          setUser({
+          const profile = {
             uid: firebaseUser.uid,
             displayName: firebaseUser.displayName,
             email: firebaseUser.email,
             photoURL: firebaseUser.photoURL,
-          });
+          };
+          setUser(profile);
+          // Sync with Firestore in the background
+          try {
+            await syncUserProfile(profile);
+          } catch (err) {
+            console.error("Failed to sync user document to Firestore:", err);
+          }
         } else {
           setUser(null);
         }
@@ -63,21 +72,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const loginWithGoogle = async () => {
     setLoading(true);
+    setAuthError(null);
+
     if (isFirebaseConfigured && auth) {
       try {
         const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({
+          prompt: "select_account"
+        });
         const result = await signInWithPopup(auth, provider);
         if (result.user) {
-          setUser({
+          const profile = {
             uid: result.user.uid,
             displayName: result.user.displayName,
             email: result.user.email,
             photoURL: result.user.photoURL,
-          });
+          };
+          setUser(profile);
+          await syncUserProfile(profile);
           router.push("/dashboard");
         }
-      } catch (error) {
-        console.error("Google sign-in failed:", error);
+      } catch (error: any) {
+        console.error("Google sign-in error:", error);
+        setAuthError(error.message || "Failed to sign in with Google.");
       } finally {
         setLoading(false);
       }
@@ -100,12 +117,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     setLoading(true);
+    setAuthError(null);
     if (isFirebaseConfigured && auth) {
       try {
         await firebaseSignOut(auth);
         setUser(null);
         router.push("/login");
-      } catch (error) {
+      } catch (error: any) {
         console.error("Logout failed:", error);
       } finally {
         setLoading(false);
@@ -120,7 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isFirebaseSetup: isFirebaseConfigured, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, loading, isFirebaseSetup: isFirebaseConfigured, authError, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

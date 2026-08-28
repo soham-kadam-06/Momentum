@@ -1,46 +1,23 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Play, Pause, RotateCcw, Plus, Trash2, Sparkles, Check, Hourglass, Monitor, Calendar } from "lucide-react";
+import { Play, Pause, RotateCcw, Plus, Trash2, Sparkles, Check, Hourglass, Monitor } from "lucide-react";
 import { TimeBreakdown } from "@/components/analytics/time-breakdown";
 import { Timeline } from "@/components/analytics/timeline";
 import { HabitGrid } from "@/components/habits/habit-grid";
 import { useAuth } from "@/hooks/use-auth";
-
-
-// Define TypeScript interfaces for our state
-interface Task {
-  id: string;
-  name: string;
-  category: "daily" | "weekly" | "monthly";
-  completed: boolean;
-  description: string;
-  progress: number; // 0 to 100
-}
-
-interface TimelineBlock {
-  hour: string;
-  productive: number;
-  focused: number;
-  unproductive: number;
-}
-
-interface AIInsights {
-  dailyInsight: string;
-  weeklyInsight: string;
-  motivationQuote: string;
-}
+import { getUserData, updateUserFields, Task, TimelineBlock, AIInsights } from "@/lib/firestore";
 
 export default function Dashboard() {
   const { user } = useAuth();
-  // Load initial states or populate mockup data
 
+  // State management
   const [tasks, setTasks] = useState<Task[]>([]);
   const [habits, setHabits] = useState<Record<string, boolean>>({});
   const [timeline, setTimeline] = useState<TimelineBlock[]>([]);
-  const [productiveTime, setProductiveTime] = useState(465); // 7h 45m
-  const [focusedTime, setFocusedTime] = useState(130); // 2h 10m
-  const [unproductiveTime, setUnproductiveTime] = useState(30); // 30m
+  const [productiveTime, setProductiveTime] = useState(465); // in minutes
+  const [focusedTime, setFocusedTime] = useState(130);
+  const [unproductiveTime, setUnproductiveTime] = useState(30);
   
   // Timer state
   const [isTimerRunning, setIsTimerRunning] = useState(false);
@@ -57,85 +34,67 @@ export default function Dashboard() {
   const [newTaskCategory, setNewTaskCategory] = useState<"daily" | "weekly" | "monthly">("daily");
   const [newTaskDesc, setNewTaskDesc] = useState("");
 
-  // Initialize data on mount
+  // Load user data from Firestore (or fallback to cache)
   useEffect(() => {
-    const savedTasks = localStorage.getItem("momentum_tasks");
-    const savedHabits = localStorage.getItem("momentum_habits");
-    const savedTimeline = localStorage.getItem("momentum_timeline");
-    const savedInsights = localStorage.getItem("momentum_insights");
-    const savedTimes = localStorage.getItem("momentum_times");
-
-    if (savedTasks) setTasks(JSON.parse(savedTasks));
-    else {
-      // Default tasks based on screenshot
-      const defaultTasks: Task[] = [
-        { id: "1", name: "Daily Tracking", category: "daily", completed: true, description: "Log daily logs and metrics", progress: 100 },
-        { id: "2", name: "Daily Planner Setup", category: "daily", completed: false, description: "Schedule tasks and focus blocks", progress: 40 },
-        { id: "3", name: "Daily Enhancement", category: "daily", completed: true, description: "Review and refine algorithms", progress: 100 },
-        { id: "4", name: "Weekly Tasks Review", category: "weekly", completed: false, description: "Analyze weekly metrics and focus metrics", progress: 60 },
-        { id: "5", name: "Weekly Content Layout", category: "weekly", completed: true, description: "Publish dev journals and content blocks", progress: 100 },
-        { id: "6", name: "Weekly Reflection", category: "weekly", completed: false, description: "Reflect on accomplishments", progress: 20 },
-        { id: "7", name: "Monthly Planning Session", category: "monthly", completed: true, description: "Align milestone targets and strategies", progress: 100 },
-        { id: "8", name: "Monthly Training Plan", category: "monthly", completed: false, description: "Complete advanced system modules", progress: 50 },
-      ];
-      setTasks(defaultTasks);
-      localStorage.setItem("momentum_tasks", JSON.stringify(defaultTasks));
-    }
-
-    if (savedHabits) setHabits(JSON.parse(savedHabits));
-    else {
-      // Mock some habit completions for the heatgrid
-      const mockHabits: Record<string, boolean> = {};
-      const today = new Date();
-      for (let i = 0; i < 60; i++) {
-        const d = new Date(today);
-        d.setDate(today.getDate() - i);
-        // Randomly complete ~60% of habits
-        if (Math.random() > 0.4) {
-          mockHabits[d.toISOString().split("T")[0]] = true;
+    async function loadData() {
+      if (user?.uid) {
+        try {
+          const firestoreData = await getUserData(user.uid);
+          if (firestoreData) {
+            if (firestoreData.tasks) setTasks(firestoreData.tasks);
+            if (firestoreData.habits) setHabits(firestoreData.habits);
+            if (firestoreData.timeline) setTimeline(firestoreData.timeline);
+            if (firestoreData.timeStats) {
+              setProductiveTime(firestoreData.timeStats.productiveTime ?? 465);
+              setFocusedTime(firestoreData.timeStats.focusedTime ?? 130);
+              setUnproductiveTime(firestoreData.timeStats.unproductiveTime ?? 30);
+            }
+            if (firestoreData.aiInsights) setAiInsights(firestoreData.aiInsights);
+            return;
+          }
+        } catch (e) {
+          console.error("Failed to load from Firestore, using local cache:", e);
         }
       }
-      setHabits(mockHabits);
-      localStorage.setItem("momentum_habits", JSON.stringify(mockHabits));
+
+      // Fallback: LocalStorage
+      const savedTasks = localStorage.getItem("momentum_tasks");
+      const savedHabits = localStorage.getItem("momentum_habits");
+      const savedTimeline = localStorage.getItem("momentum_timeline");
+      const savedInsights = localStorage.getItem("momentum_insights");
+      const savedTimes = localStorage.getItem("momentum_times");
+
+      if (savedTasks) setTasks(JSON.parse(savedTasks));
+      if (savedHabits) setHabits(JSON.parse(savedHabits));
+      if (savedTimeline) setTimeline(JSON.parse(savedTimeline));
+      if (savedInsights) setAiInsights(JSON.parse(savedInsights));
+      if (savedTimes) {
+        const times = JSON.parse(savedTimes);
+        setProductiveTime(times.productive);
+        setFocusedTime(times.focused);
+        setUnproductiveTime(times.unproductive);
+      }
     }
 
-    if (savedTimeline) setTimeline(JSON.parse(savedTimeline));
-    else {
-      // Mock daily timeline based on screenshot
-      const mockTimeline: TimelineBlock[] = [
-        { hour: "08:00", productive: 40, focused: 10, unproductive: 5 },
-        { hour: "09:00", productive: 15, focused: 40, unproductive: 0 },
-        { hour: "10:00", productive: 30, focused: 20, unproductive: 10 },
-        { hour: "11:00", productive: 10, focused: 45, unproductive: 0 },
-        { hour: "12:00", productive: 50, focused: 0, unproductive: 5 },
-        { hour: "13:00", productive: 20, focused: 20, unproductive: 15 },
-        { hour: "14:00", productive: 45, focused: 10, unproductive: 0 },
-        { hour: "15:00", productive: 10, focused: 50, unproductive: 0 },
-        { hour: "16:00", productive: 35, focused: 15, unproductive: 5 },
-        { hour: "17:00", productive: 30, focused: 25, unproductive: 0 },
-      ];
-      setTimeline(mockTimeline);
-      localStorage.setItem("momentum_timeline", JSON.stringify(mockTimeline));
-    }
+    loadData();
+  }, [user]);
 
-    if (savedInsights) setAiInsights(JSON.parse(savedInsights));
-    if (savedTimes) {
-      const times = JSON.parse(savedTimes);
-      setProductiveTime(times.productive);
-      setFocusedTime(times.focused);
-      setUnproductiveTime(times.unproductive);
-    }
-  }, []);
-
-  // Save states to localStorage whenever they change
+  // Sync tasks to Firestore & LocalStorage
   const saveTasks = (newTasks: Task[]) => {
     setTasks(newTasks);
     localStorage.setItem("momentum_tasks", JSON.stringify(newTasks));
+    if (user?.uid) {
+      updateUserFields(user.uid, { tasks: newTasks });
+    }
   };
 
+  // Sync habits to Firestore & LocalStorage
   const saveHabits = (newHabits: Record<string, boolean>) => {
     setHabits(newHabits);
     localStorage.setItem("momentum_habits", JSON.stringify(newHabits));
+    if (user?.uid) {
+      updateUserFields(user.uid, { habits: newHabits });
+    }
   };
 
   // Timer Tick
@@ -145,22 +104,37 @@ export default function Dashboard() {
       interval = setInterval(() => {
         setTimerSeconds((prev) => prev + 1);
         
-        // Add to the corresponding focus metric every 60 seconds
+        // Add to corresponding focus metric every 60 seconds
         setTimerSeconds((prevSecs) => {
           if (prevSecs >= 60) {
-            if (timerType === "focused") setFocusedTime((t) => t + 1);
-            else if (timerType === "productive") setProductiveTime((t) => t + 1);
-            else setUnproductiveTime((t) => t + 1);
+            let nextProductive = productiveTime;
+            let nextFocused = focusedTime;
+            let nextUnproductive = unproductiveTime;
+
+            if (timerType === "focused") nextFocused += 1;
+            else if (timerType === "productive") nextProductive += 1;
+            else nextUnproductive += 1;
+
+            setProductiveTime(nextProductive);
+            setFocusedTime(nextFocused);
+            setUnproductiveTime(nextUnproductive);
             
-            // Save times
-            localStorage.setItem(
-              "momentum_times",
-              JSON.stringify({
-                productive: timerType === "productive" ? productiveTime + 1 : productiveTime,
-                focused: timerType === "focused" ? focusedTime + 1 : focusedTime,
-                unproductive: timerType === "unproductive" ? unproductiveTime + 1 : unproductiveTime,
-              })
-            );
+            const stats = {
+              productiveTime: nextProductive,
+              focusedTime: nextFocused,
+              unproductiveTime: nextUnproductive,
+            };
+
+            localStorage.setItem("momentum_times", JSON.stringify({
+              productive: nextProductive,
+              focused: nextFocused,
+              unproductive: nextUnproductive,
+            }));
+
+            if (user?.uid) {
+              updateUserFields(user.uid, { timeStats: stats });
+            }
+
             return 0;
           }
           return prevSecs;
@@ -172,7 +146,7 @@ export default function Dashboard() {
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isTimerRunning, timerType, productiveTime, focusedTime, unproductiveTime]);
+  }, [isTimerRunning, timerType, productiveTime, focusedTime, unproductiveTime, user]);
 
   const toggleTask = (id: string) => {
     const updated = tasks.map((task) => {
@@ -237,9 +211,13 @@ export default function Dashboard() {
         throw new Error("Failed to retrieve insights from the API endpoint.");
       }
 
-      const data = await response.json();
+      const data: AIInsights = await response.json();
       setAiInsights(data);
       localStorage.setItem("momentum_insights", JSON.stringify(data));
+
+      if (user?.uid) {
+        updateUserFields(user.uid, { aiInsights: data });
+      }
     } catch (err: any) {
       console.error(err);
       setAiError(err.message || "An error occurred while generating insights.");
@@ -264,7 +242,7 @@ export default function Dashboard() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-zinc-800/60 pb-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white">
-            Welcome back, {user?.displayName?.split(" ")[0] || "User"}
+            Welcome back, {user?.displayName?.split(" ")[0] || "Momentum User"}
           </h1>
           <p className="text-sm text-zinc-400 mt-1">Analyze and review your daily mission progression</p>
         </div>
@@ -298,7 +276,7 @@ export default function Dashboard() {
             </div>
           ) : aiError ? (
             <div className="text-sm text-rose-400 py-2">
-              ⚠️ {aiError}. Please verify that `GROQ_API_KEY` is correctly set in your `.env.local` file and reboot the server.
+              ⚠️ {aiError}.
             </div>
           ) : (
             <div className="space-y-4">
@@ -362,7 +340,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsTimerRunning(!isTimerRunning)}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-medium transition-all ${
+              className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-medium transition-all cursor-pointer ${
                 isTimerRunning
                   ? "bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/20"
                   : "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20"
@@ -383,7 +361,7 @@ export default function Dashboard() {
                 setIsTimerRunning(false);
                 setTimerSeconds(0);
               }}
-              className="p-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-700/30 transition-all"
+              className="p-3 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-700/30 transition-all cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
             </button>

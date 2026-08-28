@@ -1,19 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { BarChart3, TrendingUp, Calendar, Zap, RefreshCw } from "lucide-react";
+import { TrendingUp, Calendar, Zap } from "lucide-react";
 import { TimeBreakdown } from "@/components/analytics/time-breakdown";
 import { Timeline } from "@/components/analytics/timeline";
 import { HabitGrid } from "@/components/habits/habit-grid";
-
-interface TimelineBlock {
-  hour: string;
-  productive: number;
-  focused: number;
-  unproductive: number;
-}
+import { useAuth } from "@/hooks/use-auth";
+import { getUserData, updateUserFields, TimelineBlock } from "@/lib/firestore";
 
 export default function Analytics() {
+  const { user } = useAuth();
   const [timeline, setTimeline] = useState<TimelineBlock[]>([]);
   const [habits, setHabits] = useState<Record<string, boolean>>({});
   const [productiveTime, setProductiveTime] = useState(465);
@@ -21,19 +17,41 @@ export default function Analytics() {
   const [unproductiveTime, setUnproductiveTime] = useState(30);
 
   useEffect(() => {
-    const savedTimeline = localStorage.getItem("momentum_timeline");
-    const savedHabits = localStorage.getItem("momentum_habits");
-    const savedTimes = localStorage.getItem("momentum_times");
+    async function loadData() {
+      if (user?.uid) {
+        try {
+          const data = await getUserData(user.uid);
+          if (data) {
+            if (data.timeline) setTimeline(data.timeline);
+            if (data.habits) setHabits(data.habits);
+            if (data.timeStats) {
+              setProductiveTime(data.timeStats.productiveTime ?? 465);
+              setFocusedTime(data.timeStats.focusedTime ?? 130);
+              setUnproductiveTime(data.timeStats.unproductiveTime ?? 30);
+            }
+            return;
+          }
+        } catch (e) {
+          console.error("Failed to load user analytics from Firestore:", e);
+        }
+      }
 
-    if (savedTimeline) setTimeline(JSON.parse(savedTimeline));
-    if (savedHabits) setHabits(JSON.parse(savedHabits));
-    if (savedTimes) {
-      const times = JSON.parse(savedTimes);
-      setProductiveTime(times.productive);
-      setFocusedTime(times.focused);
-      setUnproductiveTime(times.unproductive);
+      const savedTimeline = localStorage.getItem("momentum_timeline");
+      const savedHabits = localStorage.getItem("momentum_habits");
+      const savedTimes = localStorage.getItem("momentum_times");
+
+      if (savedTimeline) setTimeline(JSON.parse(savedTimeline));
+      if (savedHabits) setHabits(JSON.parse(savedHabits));
+      if (savedTimes) {
+        const times = JSON.parse(savedTimes);
+        setProductiveTime(times.productive);
+        setFocusedTime(times.focused);
+        setUnproductiveTime(times.unproductive);
+      }
     }
-  }, []);
+
+    loadData();
+  }, [user]);
 
   const toggleHabitDate = (dateStr: string) => {
     const updated = { ...habits };
@@ -44,10 +62,12 @@ export default function Analytics() {
     }
     setHabits(updated);
     localStorage.setItem("momentum_habits", JSON.stringify(updated));
+    if (user?.uid) {
+      updateUserFields(user.uid, { habits: updated });
+    }
   };
 
   const getWeeklyCompletions = () => {
-    // Return mock statistics for analytics cards
     const totalDays = 60;
     const completedCount = Object.values(habits).filter(Boolean).length;
     const rate = totalDays === 0 ? 0 : Math.round((completedCount / totalDays) * 100);
