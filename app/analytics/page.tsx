@@ -70,7 +70,7 @@ export default function Analytics() {
   const getWeeklyCompletions = () => {
     const totalDays = 60;
     const completedCount = Object.values(habits).filter(Boolean).length;
-    const rate = totalDays === 0 ? 0 : Math.round((completedCount / totalDays) * 100);
+    const rate = Math.round((completedCount / totalDays) * 100);
     return { completedCount, rate };
   };
 
