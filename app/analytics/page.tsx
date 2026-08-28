@@ -5,6 +5,7 @@ import { TrendingUp, Calendar, Zap } from "lucide-react";
 import { TimeBreakdown } from "@/components/analytics/time-breakdown";
 import { Timeline } from "@/components/analytics/timeline";
 import { HabitGrid } from "@/components/habits/habit-grid";
+import { Footer } from "@/components/layout/footer";
 import { useAuth } from "@/hooks/use-auth";
 import { getUserData, updateUserFields, TimelineBlock } from "@/lib/firestore";
 
@@ -135,6 +136,11 @@ export default function Analytics() {
 
       {/* Global Heatmap */}
       <HabitGrid completions={habits} onToggleDate={toggleHabitDate} />
+
+      {/* Footer */}
+      <div className="-mx-8 -mb-8 pt-8">
+        <Footer />
+      </div>
     </div>
   );
 }

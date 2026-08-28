@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { Flame, Sparkles, TrendingUp, Hourglass, ArrowRight } from "lucide-react";
+import { Footer } from "@/components/layout/footer";
 
 export default function LandingPage() {
   return (
@@ -95,9 +96,7 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="max-w-7xl mx-auto w-full px-6 py-8 border-t border-zinc-900/60 text-center text-xs text-zinc-600">
-        <p>© {new Date().getFullYear()} Momentum. Built with Next.js, Firebase Auth & Groq.</p>
-      </footer>
+      <Footer />
     </div>
   );
 }

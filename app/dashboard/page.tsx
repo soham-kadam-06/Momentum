@@ -5,6 +5,7 @@ import { Play, Pause, RotateCcw, Plus, Trash2, Sparkles, Check, Hourglass, Monit
 import { TimeBreakdown } from "@/components/analytics/time-breakdown";
 import { Timeline } from "@/components/analytics/timeline";
 import { HabitGrid } from "@/components/habits/habit-grid";
+import { Footer } from "@/components/layout/footer";
 import { useAuth } from "@/hooks/use-auth";
 import { getUserData, updateUserFields, Task, TimelineBlock, AIInsights } from "@/lib/firestore";
 
@@ -519,6 +520,11 @@ export default function Dashboard() {
 
       {/* Timeline Section */}
       <Timeline data={timeline} />
+
+      {/* Footer */}
+      <div className="-mx-8 -mb-8 pt-8">
+        <Footer />
+      </div>
     </div>
   );
 }
